@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+.env
+data/
+fake_news_model_old.pkl
+.ipynb_checkpoints/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fake News Detector</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230e1116'/><text x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='bold' fill='%234c8dff' text-anchor='middle'>N</text></svg>">
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #161b22;
+    --panel2: #1f252e;
+    --border: #2b323c;
+    --text: #d8dee6;
+    --muted: #8b949e;
+    --blue: #4c8dff;
+    --red: #f0554f;
+    --green: #3fb96a;
+    --orange: #e3a43b;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 15px;
+  }
+
+  
+  .masthead {
+    max-width: 1000px;
+    margin: 25px auto 0;
+    padding: 0 20px;
+    text-align: center;
+  }
+  .masthead h1 {
+    font-family: "Old English Text MT", "UnifrakturMaguntia", Georgia, serif;
+    font-weight: normal;
+    font-size: 56px;
+    margin: 0 0 8px;
+    color: #f0f3f6;
+  }
+  .masthead .tagline {
+    font-family: Georgia, serif;
+    font-style: italic;
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 12px;
+  }
+  .dateline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 3px double var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 6px 2px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+  .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    margin-right: 6px;
+  }
+  .dot.online { background: var(--green); }
+  .dot.offline { background: var(--red); }
+
+  .container {
+    max-width: 1000px;
+    margin: 30px auto;
+    padding: 0 20px;
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 20px;
+  }
+
+  .box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+
+  h2 { margin: 0 0 4px; font-size: 20px; }
+  h3 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+  }
+  .sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+
+  .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 15px; }
+  .tabs button {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    padding: 8px 14px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .tabs button.active { color: var(--text); border-bottom-color: var(--blue); }
+
+  textarea {
+    width: 100%;
+    min-height: 190px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: var(--blue); }
+
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .row a { color: var(--blue); cursor: pointer; margin-left: 10px; }
+  .row a:hover { text-decoration: underline; }
+
+  .btn {
+    background: var(--blue);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 20px;
+    font-size: 14px;
+    cursor: pointer;
+    margin-top: 14px;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn:disabled { opacity: 0.5; cursor: wait; }
+  .btn.secondary { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 6px;
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .dropzone:hover, .dropzone.over { border-color: var(--blue); color: var(--text); }
+  #preview { display: none; max-width: 100%; max-height: 260px; margin: 12px auto 0; border-radius: 6px; }
+  #ocrStatus { font-size: 13px; color: var(--blue); margin-top: 10px; min-height: 18px; }
+
+  
+  #result { display: none; margin-top: 20px; }
+  .verdict {
+    border-radius: 6px;
+    padding: 16px 18px;
+    border-left: 4px solid;
+    background: var(--panel2);
+  }
+  .verdict.fake { border-color: var(--red); }
+  .verdict.real { border-color: var(--green); }
+  .verdict.error { border-color: var(--orange); color: var(--orange); }
+  .verdict .label { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+  .verdict .value { font-size: 24px; font-weight: 700; margin: 2px 0 12px; }
+  .verdict.fake .value { color: var(--red); }
+  .verdict.real .value { color: var(--green); }
+
+  .meter { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+  .meter div { height: 100%; transition: width 0.5s; }
+  .verdict.fake .meter div { background: var(--red); }
+  .verdict.real .meter div { background: var(--green); }
+  .details { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 12px; }
+
+  
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 15px; }
+  .stat { background: var(--panel2); border-radius: 6px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 20px; }
+  .stat small { color: var(--muted); font-size: 11px; }
+  .stat.fake b { color: var(--red); }
+  .stat.real b { color: var(--green); }
+
+  #historyList { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+  #historyList li {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  #historyList li:hover { color: var(--text); }
+  .tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 3px; margin-right: 6px; }
+  .tag.fake { background: rgba(240, 85, 79, 0.15); color: var(--red); }
+  .tag.real { background: rgba(63, 185, 106, 0.15); color: var(--green); }
+  #clearHistory { float: right; font-size: 12px; color: var(--muted); cursor: pointer; text-transform: none; }
+
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin: 10px 0 30px; }
+
+  @media (max-width: 800px) {
+    .container { grid-template-columns: 1fr; }
+    .masthead h1 { font-size: 38px; }
+    .dateline > span:nth-child(2) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <h1>The Daily Check</h1>
+  <div class="tagline">A fake news detector built with machine learning</div>
+  <div class="dateline">
+    <span id="today"></span>
+    <span>Fake News Detector</span>
+    <span><span class="dot" id="dot"></span><span id="statusText">checking server...</span></span>
+  </div>
+</header>
+
+<div class="container">
+  <div>
+    <div class="box">
+      <h2>Check an article</h2>
+      <p class="sub">Paste a news article or upload a screenshot. The model looks at the writing and predicts if it's fake or real.</p>
+
+      <div class="tabs">
+        <button class="active" data-tab="textTab">Text</button>
+        <button data-tab="imageTab">Image (OCR)</button>
+      </div>
+
+      <div id="textTab">
+        <textarea id="newsText" placeholder="Paste the article or headline here..."></textarea>
+        <div class="row">
+          <span id="counter">0 words</span>
+          <span>Try a sample: <a onclick="loadSample(0)">clickbait</a><a onclick="loadSample(1)">news report</a></span>
+        </div>
+        <button class="btn" id="checkBtn" onclick="checkText()">Analyze</button>
+        <button class="btn secondary" onclick="clearText()">Clear</button>
+      </div>
+
+      <div id="imageTab" style="display:none">
+        <div class="dropzone" id="dropzone">
+          Drag a screenshot here or click to upload<br>
+          <small>PNG, JPG or WEBP</small>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+        <img id="preview" alt="uploaded image">
+        <div id="ocrStatus"></div>
+        <textarea id="ocrText" readonly style="display:none; min-height:110px"></textarea>
+        <button class="btn" id="scanBtn" onclick="scanImage()">Read text &amp; analyze</button>
+        <button class="btn secondary" onclick="clearImage()">Clear</button>
+      </div>
+
+      <div id="result"></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="box">
+      <h3>Your checks</h3>
+      <div class="stats">
+        <div class="stat"><b id="totalCount">0</b><small>total</small></div>
+        <div class="stat fake"><b id="fakeCount">0</b><small>fake</small></div>
+        <div class="stat real"><b id="realCount">0</b><small>real</small></div>
+      </div>
+      <h3>Recent <span id="clearHistory" onclick="clearHistory()">clear</span></h3>
+      <ul id="historyList"></ul>
+    </div>
+  </div>
+</div>
+
+<footer>Fake News Detector &middot; FastAPI + scikit-learn &middot; OCR with Tesseract.js</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const samples = [
+  "SHOCKING!!! Doctors don't want you to know this one simple trick that cures every disease overnight. The government has been hiding it for years, share before they delete this!!!",
+  "WASHINGTON - The Senate on Thursday passed a bill to keep federal agencies funded through December, sending the measure to the House, officials said. The vote was 65 to 32."
+];
+
+let selectedFile = null;
+let previewUrl = null;
+let busy = false;
+
+
+
+let recent = [];
+let counts = { total: 0, fake: 0 };
+try {
+  recent = JSON.parse(localStorage.getItem("recentChecks")) || [];
+  counts = JSON.parse(localStorage.getItem("checkCounts")) || counts;
+} catch (e) {
+  localStorage.removeItem("recentChecks");
+  localStorage.removeItem("checkCounts");
+}
+localStorage.removeItem("checks"); 
+
+const newsText = document.getElementById("newsText");
+const resultBox = document.getElementById("result");
+
+document.getElementById("today").textContent = new Date().toDateString();
+
+
+// when the page is opened with Live Server (port 5500) or double clicked (file://)
+// it isn't served by fastapi, so the requests have to go to the uvicorn server directly
+const API = (location.protocol == "file:" || location.port.startsWith("55")) ? "http://127.0.0.1:8000" : "";
+
+fetch(API + "/health").then(r => setStatus(r.ok)).catch(() => setStatus(false));
+
+function setStatus(online) {
+  document.getElementById("dot").className = "dot " + (online ? "online" : "offline");
+  document.getElementById("statusText").textContent = online ? "model online" : "server offline";
+}
+
+
+document.querySelectorAll(".tabs button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("textTab").style.display = btn.dataset.tab == "textTab" ? "block" : "none";
+    document.getElementById("imageTab").style.display = btn.dataset.tab == "imageTab" ? "block" : "none";
+    resultBox.style.display = "none";
+  };
+});
+
+newsText.addEventListener("input", updateCounter);
+newsText.addEventListener("keydown", e => {
+  if (e.ctrlKey && e.key == "Enter") checkText();
+});
+
+function updateCounter() {
+  const n = newsText.value.trim().split(/\s+/).filter(w => w).length;
+  document.getElementById("counter").textContent = n + (n == 1 ? " word" : " words");
+}
+
+function loadSample(i) {
+  newsText.value = samples[i];
+  updateCounter();
+  resultBox.style.display = "none";
+}
+
+function clearText() {
+  newsText.value = "";
+  updateCounter();
+  resultBox.style.display = "none";
+}
+
+async function askServer(text) {
+  let res;
+  try {
+    res = await fetch(API + "/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text })
+    });
+  } catch (e) {
+    setStatus(false);
+    throw new Error("Can't reach the server. Start it first (run.bat or Ctrl+Shift+B in Kiro).");
+  }
+  setStatus(true);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    
+    throw new Error(typeof data.detail == "string" ? data.detail : "Server error " + res.status);
+  }
+  return data;
+}
+
+
+
+function confidenceText(score) {
+  if (score == null) return "";
+  if (score < 0.5) return "Low confidence";
+  if (score < 1.5) return "Medium confidence";
+  return "High confidence";
+}
+
+function showVerdict(data, text) {
+  const isFake = data.prediction == "Fake News";
+  const width = data.score == null ? 100 : Math.min(100, Math.round(data.score / 2.5 * 100));
+
+  resultBox.innerHTML = `
+    <div class="verdict ${isFake ? "fake" : "real"}">
+      <div class="label">Verdict</div>
+      <div class="value">${isFake ? "Likely Fake" : "Likely Real"}</div>
+      <div class="meter"><div style="width:0%"></div></div>
+      <div class="details">
+        <span>${confidenceText(data.score)}${data.score != null ? " (score " + data.score + ")" : ""}</span>
+        <span>${data.words_used} words analyzed</span>
+      </div>
+      <div class="note">This is only based on writing style and word choice, the model doesn't fact-check. Verify important news with trusted sources.</div>
+    </div>`;
+  resultBox.style.display = "block";
+  
+  const bar = resultBox.querySelector(".meter div");
+  setTimeout(() => bar.style.width = width + "%", 50);
+
+  addToHistory(text, isFake);
+}
+
+function showError(msg) {
+  resultBox.innerHTML = '<div class="verdict error"></div>';
+  resultBox.firstChild.textContent = msg;
+  resultBox.style.display = "block";
+}
+
+async function checkText() {
+  const text = newsText.value.trim();
+  if (!text) return newsText.focus();
+  if (busy) return; 
+
+  const btn = document.getElementById("checkBtn");
+  busy = true;
+  btn.disabled = true;
+  btn.textContent = "Analyzing...";
+  resultBox.style.display = "none";
+  try {
+    showVerdict(await askServer(text), text);
+  } catch (err) {
+    showError(err.message);
+  }
+  busy = false;
+  btn.disabled = false;
+  btn.textContent = "Analyze";
+}
+
+
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+
+dropzone.onclick = () => fileInput.click();
+dropzone.ondragover = e => { e.preventDefault(); dropzone.classList.add("over"); };
+dropzone.ondragleave = () => dropzone.classList.remove("over");
+dropzone.ondrop = e => {
+  e.preventDefault();
+  dropzone.classList.remove("over");
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  if (f.type.startsWith("image/")) pickFile(f);
+  else showError("That file isn't an image. Use PNG, JPG or WEBP.");
+};
+fileInput.onchange = () => { if (fileInput.files[0]) pickFile(fileInput.files[0]); };
+
+function pickFile(file) {
+  selectedFile = file;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = URL.createObjectURL(file);
+  const img = document.getElementById("preview");
+  img.src = previewUrl;
+  img.style.display = "block";
+
+  document.getElementById("ocrText").style.display = "none";
+  resultBox.style.display = "none";
+}
+
+function clearImage() {
+  if (busy) return;
+  selectedFile = null;
+  fileInput.value = "";
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  document.getElementById("preview").style.display = "none";
+  document.getElementById("ocrText").style.display = "none";
+  document.getElementById("ocrStatus").textContent = "";
+  resultBox.style.display = "none";
+}
+
+async function scanImage() {
+  if (busy) return;
+  if (!selectedFile) {
+    dropzone.classList.add("over");
+    setTimeout(() => dropzone.classList.remove("over"), 800);
+    return;
+  }
+  
+  if (typeof Tesseract == "undefined") {
+    showError("OCR library didn't load. Check your internet connection and refresh.");
+    return;
+  }
+  const btn = document.getElementById("scanBtn");
+  const status = document.getElementById("ocrStatus");
+  busy = true;
+  btn.disabled = true;
+  resultBox.style.display = "none";
+  status.textContent = "Loading OCR engine...";
+
+  let text = "";
+  let worker = null;
+  try {
+    worker = await Tesseract.createWorker("eng", 1, {
+      logger: m => {
+        if (m.status == "recognizing text") status.textContent = "Reading text... " + Math.round(m.progress * 100) + "%";
+      }
+    });
+    const out = await worker.recognize(selectedFile);
+    text = out.data.text.trim();
+  } catch (err) {
+    console.log(err);
+    showError("OCR failed, try a clearer image.");
+    status.textContent = "";
+    busy = false;
+    btn.disabled = false;
+    return;
+  } finally {
+    
+    if (worker) worker.terminate().catch(() => {});
+  }
+
+  const ocrBox = document.getElementById("ocrText");
+  ocrBox.value = text;
+  ocrBox.style.display = "block";
+
+  if (!text) {
+    showError("Couldn't find any text in that image.");
+  } else {
+    status.textContent = "Analyzing...";
+    try {
+      showVerdict(await askServer(text), text);
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+  status.textContent = "";
+  busy = false;
+  btn.disabled = false;
+}
+
+
+function addToHistory(text, isFake) {
+  counts.total++;
+  if (isFake) counts.fake++;
+  
+  recent.unshift({ text: text.slice(0, 3000), fake: isFake });
+  recent = recent.slice(0, 6);
+  try {
+    localStorage.setItem("recentChecks", JSON.stringify(recent));
+    localStorage.setItem("checkCounts", JSON.stringify(counts));
+  } catch (e) {
+    console.log("couldn't save history", e);
+  }
+  showHistory();
+}
+
+function showHistory() {
+  const list = document.getElementById("historyList");
+  list.innerHTML = "";
+
+  document.getElementById("totalCount").textContent = counts.total;
+  document.getElementById("fakeCount").textContent = counts.fake;
+  document.getElementById("realCount").textContent = counts.total - counts.fake;
+
+  if (recent.length == 0) {
+    list.innerHTML = "<li>Nothing checked yet.</li>";
+    return;
+  }
+  recent.forEach(h => {
+    const li = document.createElement("li");
+    const tag = document.createElement("span");
+    tag.className = "tag " + (h.fake ? "fake" : "real");
+    tag.textContent = h.fake ? "FAKE" : "REAL";
+    li.appendChild(tag);
+    li.appendChild(document.createTextNode(h.text.length > 55 ? h.text.slice(0, 55) + "..." : h.text));
+    li.title = "Click to load this text again";
+    li.onclick = () => {
+      document.querySelector('.tabs button[data-tab="textTab"]').click();
+      newsText.value = h.text;
+      updateCounter();
+    };
+    list.appendChild(li);
+  });
+}
+
+function clearHistory() {
+  recent = [];
+  counts = { total: 0, fake: 0 };
+  localStorage.removeItem("recentChecks");
+  localStorage.removeItem("checkCounts");
+  showHistory();
+}
+
+showHistory();
+</script>
+</body>
+</html>

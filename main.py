@@ -89,11 +89,8 @@ def predict(news: NewsInput):
     if not cleaned:
         raise HTTPException(status_code=400, detail="Not enough text to check. Try a longer article.")
 
-    
     label = int(model.predict([cleaned])[0])
 
-    
-    
     score = None
     if hasattr(model, "decision_function"):
         score = round(abs(float(model.decision_function([cleaned])[0])), 3)
@@ -103,3 +100,13 @@ def predict(news: NewsInput):
         "score": score,
         "words_used": len(cleaned.split()),
     }
+
+
+
+
+
+
+
+
+
+
